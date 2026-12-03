@@ -1,6 +1,8 @@
 #include <Arduino.h>
 
 #include "config.h"
+#include "friction_comp.h"
+#include "glove_mode.h"
 #include "protocol.h"
 #include "servos_stub.h"
 #include "servos_xl330.h"
@@ -10,6 +12,7 @@ XL330Servos xl330_servos;
 StubServos stub_servos;
 Servos *servos = &stub_servos;
 TorqueShaper shaper;
+FrictionComp friction;
 
 FrameParser usb_parser;
 FrameParser uart_parser;
@@ -21,6 +24,7 @@ uint32_t last_feedback_us = 0;
 uint32_t rtt_us = 0;
 bool have_feedback = false;
 uint32_t last_servo_try_ms = 0;
+GloveMode glove;
 
 /** Take over a valid feedback frame and measure the round trip. */
 void handle_frame(const FrameParser &parser) {
@@ -56,15 +60,23 @@ bool blink(uint32_t now_ms, uint32_t period_ms) {
     return now_ms % period_ms < period_ms / 2;
 }
 
-/** Red: solid kill switch, fast blink fault, slow blink servos not found. Green when nothing is wrong: solid torque on, slow blink host connected, short heartbeat without host. */
-void update_leds(bool kill, bool fault, bool missing, bool timeout, bool enable) {
+/** Set the RGB LED from 0-1 channel levels. */
+void led(float r, float g, float b) {
+    neopixelWrite(RGB_LED_PIN, uint8_t(r * RGB_LED_LEVEL), uint8_t(g * RGB_LED_LEVEL), uint8_t(b * RGB_LED_LEVEL));
+}
+
+/** Red fast blink fault, red slow blink servos not found, red solid off, orange blink settling and solid calibrated, green solid torque on, slow blink waiting for the sim, short heartbeat without host. */
+void update_leds(GloveState gs, bool calibrated, bool fault, bool missing, bool timeout, bool enable) {
     uint32_t ms = millis();
-    bool red = kill || (fault && blink(ms, LED_FAST_BLINK_MS)) || (missing && blink(ms, LED_SLOW_BLINK_MS));
-    bool problem = kill || fault || missing;
-    bool green = !problem && (enable || (!timeout && blink(ms, LED_SLOW_BLINK_MS)) ||
-                              (timeout && ms % LED_HEARTBEAT_MS < LED_HEARTBEAT_ON_MS));
-    digitalWrite(LED_RED_PIN, red ? HIGH : LOW);
-    digitalWrite(LED_GREEN_PIN, green ? HIGH : LOW);
+    if (fault) return led(blink(ms, LED_FAST_BLINK_MS) ? 1 : 0, 0, 0);
+    if (missing) return led(blink(ms, LED_SLOW_BLINK_MS) ? 1 : 0, 0, 0);
+    if (gs == GloveState::Off) return led(1, 0, 0);
+    if (gs == GloveState::Calibrate) {
+        bool on = calibrated || blink(ms, LED_FAST_BLINK_MS);
+        return led(on ? 1 : 0, on ? 0.35f : 0, 0);
+    }
+    bool green = enable || (!timeout && blink(ms, LED_SLOW_BLINK_MS)) || (timeout && ms % LED_HEARTBEAT_MS < LED_HEARTBEAT_ON_MS);
+    led(0, green ? 1 : 0, 0);
 }
 
 /** Switch from the stub to the real servos as soon as they answer, retrying every SERVO_RETRY_MS. */
@@ -76,9 +88,8 @@ void try_servos() {
 }
 
 void setup() {
-    pinMode(LED_GREEN_PIN, OUTPUT);
-    pinMode(LED_RED_PIN, OUTPUT);
     pinMode(KILL_PIN, INPUT_PULLUP);
+    glove.begin();
     Serial.setRxBufferSize(1024);
     Serial.setTxTimeoutMs(0);
     Serial.begin(UART_BAUD);
@@ -99,33 +110,45 @@ void loop() {
     next_state_us += STATE_PERIOD_US;
     if (int32_t(now - next_state_us) > int32_t(STATE_PERIOD_US)) next_state_us = now + STATE_PERIOD_US;
 
-    bool kill = digitalRead(KILL_PIN) == (KILL_SWITCH_NC ? HIGH : LOW);
     bool timeout = !have_feedback || now - last_feedback_us > FEEDBACK_TIMEOUT_US;
     bool fault = servos->fault();
     bool missing = !USE_STUB && servos->is_stub();
-    bool enable = !kill && !timeout && !fault && (feedback.flags & FEEDBACK_ENABLE);
+    float dt = STATE_PERIOD_US * 1e-6f;
 
     StatePayload state{};
     state.version = PROTOCOL_VERSION;
     float measured[NUM_CHANNELS];
     servos->read(state.closure, measured);
 
+    if (glove.update(state.closure, servos->is_stub(), fault, dt)) {
+        servos->capture_open();
+        servos->read(state.closure, measured);
+    }
+    bool kill = glove.state() != GloveState::Active;
+    bool enable = !kill && !timeout && !fault && (feedback.flags & FEEDBACK_ENABLE);
+
     float torque_cmd[NUM_CHANNELS];
-    shaper.update(state.closure, feedback.torque, feedback.damping, feedback.slew, enable, STATE_PERIOD_US * 1e-6f,
-                  torque_cmd);
-    servos->write(torque_cmd, enable);
+    shaper.update(state.closure, feedback.torque, feedback.damping, feedback.slew, enable, dt, torque_cmd);
+    float velocity[NUM_CHANNELS];
+    float bias[NUM_CHANNELS];
+    servos->velocity(velocity);
+    friction.update(velocity, glove.comp_gain(), dt, bias);
+    for (int i = 0; i < NUM_CHANNELS; i++) bias[i] += glove.tension();
+    servos->write(torque_cmd, enable, bias);
 
     memcpy(state.torque, measured, sizeof(measured));
     state.seq = ++state_seq;
     state.t_us = micros();
     state.rtt_us = rtt_us;
     state.flags = (kill ? STATE_KILL : 0) | (enable ? STATE_TORQUE_ON : 0) | (timeout ? STATE_TIMEOUT : 0) |
-                  (servos->is_stub() ? STATE_STUB : 0) | (fault ? STATE_FAULT : 0);
+                  (servos->is_stub() ? STATE_STUB : 0) | (fault ? STATE_FAULT : 0) |
+                  (glove.state() == GloveState::Calibrate ? STATE_CALIBRATING : 0) |
+                  (glove.state() == GloveState::Calibrate && glove.calibrated() ? STATE_CALIBRATED : 0);
 
     uint8_t frame[MAX_FRAME];
     size_t len = encode_frame(TYPE_STATE, &state, sizeof(state), frame);
     send(Serial, frame, len);
     send(Serial0, frame, len);
 
-    update_leds(kill, fault, missing, timeout, enable);
+    update_leds(glove.state(), glove.calibrated(), fault, missing, timeout, enable);
 }

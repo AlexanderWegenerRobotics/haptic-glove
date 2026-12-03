@@ -36,7 +36,7 @@ A frame with a wrong CRC is dropped and the parser resyncs on the next sync byte
 | closure | 3 × f32 | thumb, index, middle; 0 open, 1 closed |
 | torque | 3 × f32 | measured servo torque in Nm (from present current), 0 on the stub |
 | rtt_us | u32 | last measured round trip in µs, 0 before the first feedback |
-| flags | u8 | bit 0 kill switch pressed, bit 1 torque on, bit 2 feedback timeout, bit 3 stub servos, bit 4 servo fault (a servo lost or reporting a hardware error) |
+| flags | u8 | bit 0 not active (glove off or calibrating, no torque; the sim keeps its hand open), bit 1 torque on, bit 2 feedback timeout, bit 3 stub servos, bit 4 servo fault (a servo lost or reporting a hardware error), bit 5 calibrating, bit 6 calibrated (zero point stored, next press engages) |
 
 ## Feedback, host to glove (type 0x02, 33 bytes)
 

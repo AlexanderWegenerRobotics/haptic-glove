@@ -27,8 +27,12 @@ void StubServos::read(float closure[NUM_CHANNELS], float torque[NUM_CHANNELS]) {
     }
 }
 
-void StubServos::write(const float torque[NUM_CHANNELS], bool enable) {
+void StubServos::write(const float torque[NUM_CHANNELS], bool enable, const float bias[NUM_CHANNELS]) {
     for (int i = 0; i < NUM_CHANNELS; i++) {
-        torque_[i] = enable ? torque[i] : 0.0f;
+        torque_[i] = (enable ? torque[i] : 0.0f) + bias[i];
     }
+}
+
+void StubServos::velocity(float out[NUM_CHANNELS]) const {
+    for (int i = 0; i < NUM_CHANNELS; i++) out[i] = velocity_[i] * SERVO_RANGE_DEG[i] * DEG_TO_RAD;
 }

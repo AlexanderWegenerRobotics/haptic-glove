@@ -17,6 +17,8 @@ STATE_TORQUE_ON = 2
 STATE_TIMEOUT = 4
 STATE_STUB = 8
 STATE_FAULT = 16
+STATE_CALIBRATING = 32
+STATE_CALIBRATED = 64
 FEEDBACK_ENABLE = 1
 U32 = 1 << 32
 
@@ -32,8 +34,27 @@ class GloveState:
 
     @property
     def kill(self) -> bool:
-        '''Kill switch pressed.'''
+        '''Glove not active: off or calibrating, no torque.'''
         return bool(self.flags & STATE_KILL)
+
+    @property
+    def calibrating(self) -> bool:
+        '''Glove is taking its zero point.'''
+        return bool(self.flags & STATE_CALIBRATING)
+
+    @property
+    def calibrated(self) -> bool:
+        '''Zero point stored, the next button press engages.'''
+        return bool(self.flags & STATE_CALIBRATED)
+
+    @property
+    def mode(self) -> str:
+        '''Glove button state: off, calibrating, calibrated or active.'''
+        if not self.kill:
+            return "active"
+        if self.calibrated:
+            return "calibrated"
+        return "calibrating" if self.calibrating else "off"
 
     @property
     def torque_on(self) -> bool:

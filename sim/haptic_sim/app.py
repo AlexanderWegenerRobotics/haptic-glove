@@ -28,6 +28,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--duration", type=float)
     p.add_argument("--no-record", action="store_true")
     p.add_argument("--no-unreal", action="store_true")
+    p.add_argument("--port", help="glove serial port, e.g. COM4 or /dev/cu.usbmodem14201")
     return p.parse_args(argv)
 
 
@@ -49,6 +50,8 @@ def apply_overrides(cfg: dict, args: argparse.Namespace) -> dict:
         cfg["recording"]["enabled"] = False
     if args.no_unreal:
         cfg["unreal"]["enabled"] = False
+    if args.port:
+        cfg["glove"]["port"] = args.port
     return cfg
 
 

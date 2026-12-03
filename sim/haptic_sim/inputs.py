@@ -97,9 +97,13 @@ class GloveFingers(FingerSource):
         self.filtered = np.zeros(len(CHANNELS))
 
     def read(self, t):
-        '''Latest glove closures, None while the glove is silent so the sliders take over.'''
+        '''Latest glove closures, open hand while the glove is off or calibrating, None while it is silent so the sliders take over.'''
         state = self.link.latest()
-        return None if state is None else np.clip(state.closure, 0.0, 1.0)
+        if state is None:
+            return None
+        if state.kill:
+            return np.zeros(len(CHANNELS))
+        return np.clip(state.closure, 0.0, 1.0)
 
     def write_feedback(self, feedback, enable):
         '''Low-pass the feedback and send it; enable is False while not engaged or stopped.'''

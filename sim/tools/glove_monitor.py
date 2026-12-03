@@ -39,7 +39,7 @@ def main() -> None:
             if state is None:
                 print(f"no glove state ({s['frames']} frames, crc errors {s['crc_errors']})")
                 continue
-            flags = [n for n, v in (("KILL", state.kill), ("torque on", state.torque_on),
+            flags = [state.mode] + [n for n, v in (("torque on", state.torque_on),
                                     ("timeout", state.timeout), ("stub", state.stub),
                                     ("FAULT", state.fault)) if v]
             rtt = (f"rtt mean {r.mean():.2f} p99 {np.percentile(r, 99):.2f} max {r.max():.2f} ms" if len(r)

@@ -6,6 +6,8 @@ constexpr uint16_t ADDR_TORQUE_ENABLE = 64;
 constexpr uint16_t ADDR_BUS_WATCHDOG = 98;
 constexpr uint16_t ADDR_GOAL_CURRENT = 102;
 constexpr uint16_t ADDR_PRESENT_CURRENT = 126;
+constexpr uint16_t ADDR_PRESENT_VELOCITY = 128;
+constexpr float RAD_S_PER_VELOCITY_UNIT = 0.229f * TWO_PI / 60.0f;
 constexpr uint16_t ADDR_PRESENT_POSITION = 132;
 constexpr uint16_t ADDR_PRESENT_TEMPERATURE = 146;
 constexpr uint8_t READ_LEN = 10;
@@ -76,6 +78,7 @@ void XL330Servos::read(float closure[NUM_CHANNELS], float torque[NUM_CHANNELS]) 
             const uint8_t *d = buf + i * READ_LEN;
             current_ma_[i] = int16_t(d[0] | (d[1] << 8));
             position_[i] = le32(d + (ADDR_PRESENT_POSITION - ADDR_PRESENT_CURRENT));
+            velocity_raw_[i] = le32(d + (ADDR_PRESENT_VELOCITY - ADDR_PRESENT_CURRENT));
             missed_[i] = 0;
             if (errors[i] & STATUS_ALERT) alert_[i] = true;
         } else if (missed_[i] < SERVO_LOST_CYCLES) {
@@ -90,12 +93,18 @@ void XL330Servos::read(float closure[NUM_CHANNELS], float torque[NUM_CHANNELS]) 
     }
 }
 
-void XL330Servos::write(const float torque[NUM_CHANNELS], bool enable) {
+void XL330Servos::velocity(float out[NUM_CHANNELS]) const {
+    for (int i = 0; i < NUM_CHANNELS; i++) out[i] = SERVO_CLOSE_DIR[i] * velocity_raw_[i] * RAD_S_PER_VELOCITY_UNIT;
+}
+
+void XL330Servos::write(const float torque[NUM_CHANNELS], bool enable, const float bias[NUM_CHANNELS]) {
     bool on = enable && !fault();
     uint32_t goal[NUM_CHANNELS];
     for (int i = 0; i < NUM_CHANNELS; i++) {
         float fade_in = constrain(closure_[i] / CLOSURE_FADE_IN, 0.0f, 1.0f);
-        float t = (on && isfinite(torque[i])) ? torque[i] * fade_in * temperature_scale(i) : 0.0f;
+        float hold = (!fault() && isfinite(bias[i])) ? constrain(bias[i], -BIAS_LIMIT_NM, BIAS_LIMIT_NM) : 0.0f;
+        float t = ((on && isfinite(torque[i])) ? torque[i] * fade_in : 0.0f) + hold;
+        t *= temperature_scale(i);
         float ma = -SERVO_CLOSE_DIR[i] * t / SERVO_TORQUE_NM_PER_A * 1e3f;
         int16_t clamped = int16_t(constrain(lroundf(ma), -long(SERVO_CURRENT_LIMIT_MA), long(SERVO_CURRENT_LIMIT_MA)));
         goal[i] = uint16_t(clamped);
@@ -107,6 +116,10 @@ void XL330Servos::write(const float torque[NUM_CHANNELS], bool enable) {
     } else if (millis() - last_slow_ms_ >= SLOW_POLL_PERIOD_MS) {
         poll_slow();
     }
+}
+
+void XL330Servos::capture_open() {
+    for (int i = 0; i < NUM_CHANNELS; i++) open_ticks_[i] = position_[i];
 }
 
 bool XL330Servos::fault() const {

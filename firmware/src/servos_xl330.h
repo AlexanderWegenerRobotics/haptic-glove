@@ -11,8 +11,14 @@ public:
     /** Sync read position and current; closure 0 open, 1 closed, torque positive when resisting closing. */
     void read(float closure[NUM_CHANNELS], float torque[NUM_CHANNELS]) override;
 
-    /** Convert resisting torque to goal currents (faded in over the first CLOSURE_FADE_IN of closure, none below open), sync write them, then handle recovery and slow polling. */
-    void write(const float torque[NUM_CHANNELS], bool enable) override;
+    /** Convert resisting torque (faded in over the first CLOSURE_FADE_IN of closure, none below open) plus the bias (at any closure) to goal currents, sync write them, then handle recovery and slow polling. */
+    void write(const float torque[NUM_CHANNELS], bool enable, const float bias[NUM_CHANNELS]) override;
+
+    /** Present velocity from the last sync read in rad/s, positive when closing. */
+    void velocity(float out[NUM_CHANNELS]) const override;
+
+    /** Store the current positions as closure 0. */
+    void capture_open() override;
 
     /** True while a servo is lost or reports a hardware error. */
     bool fault() const override;
@@ -34,6 +40,7 @@ private:
     int32_t open_ticks_[NUM_CHANNELS] = {};
     int32_t position_[NUM_CHANNELS] = {};
     int16_t current_ma_[NUM_CHANNELS] = {};
+    int32_t velocity_raw_[NUM_CHANNELS] = {};
     float closure_[NUM_CHANNELS] = {};
     uint8_t temperature_c_[NUM_CHANNELS] = {};
     uint16_t missed_[NUM_CHANNELS] = {};

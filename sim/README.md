@@ -29,6 +29,7 @@ Useful overrides:
 --pose fixed                     # hand stays at start pose
 --pose vive --fingers trigger    # SteamVR wand or tracker (Windows)
 --fingers glove                  # haptic glove or tools/fake_glove.py
+--port /dev/cu.usbmodem14201     # glove serial port, overrides glove.port
 --headless --duration 10
 --no-record
 ```
@@ -89,7 +90,7 @@ python tools/udp_listen.py
 
 ## Glove
 
-`finger_source: glove` (or `--fingers glove`) takes the closures from the glove and sends the per-channel feedback back as servo torque (`torque_scale`, `torque_limit` under `glove:` in `sim.yaml`). Torque is only enabled while the hand is engaged and not stopped. Protocol: `protocol/glove_serial.md`, firmware: `firmware/`.
+`finger_source: glove` (or `--fingers glove`) takes the closures from the glove and sends the per-channel feedback back as servo torque (`torque_scale`, `torque_limit` under `glove:` in `sim.yaml`). Torque is only enabled while the hand is engaged and not stopped. The glove button state comes with every frame: while the glove is off or calibrating the sim hand stays open and the terminal prints each change (off, calibrating, calibrated, active). Protocol: `protocol/glove_serial.md`, firmware: `firmware/`.
 
 Without hardware, set `glove.transport: udp` and run the fake glove next to the sim:
 

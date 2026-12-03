@@ -168,8 +168,11 @@ class GloveLink:
         if not self.connected:
             self.connected = True
             print(f"glove connected{' (servo stub)' if state.stub else ''}")
-        if previous is not None and state.kill != previous.kill:
-            print("glove kill switch " + ("pressed, torque off" if state.kill else "released"))
+        if previous is not None and state.mode != previous.mode:
+            print({"off": "glove off, sim hand open",
+                   "calibrating": "glove calibrating, hold the hand open and still",
+                   "calibrated": "glove calibrated, press to engage",
+                   "active": "glove active"}[state.mode])
         if previous is not None and state.fault != previous.fault:
             print("glove servo fault, torque off" if state.fault else "glove servo fault cleared")
         if previous is not None and state.stub != previous.stub:
