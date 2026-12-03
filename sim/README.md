@@ -67,7 +67,7 @@ The renderer sends the same commands as JSON on UDP 9872 (`protocol/unreal_udp.m
 
 - `config/sim.yaml` rates, hand type, input sources, tracking, session, recording
 - `config/objects.yaml` object library (shape, size, mass, contact softness)
-- `config/scenes/*.yaml` environment, table, slots, and objects or a random sample
+- `config/scenes/*.yaml` environment, table, slots, and objects or a random sample (`single_ball_soft`, `single_ball_hard` for stiffness, `blind_ball` for the blind test)
 
 Contact softness is set by `contact_time`. MuJoCo contacts are mass-normalized, so the felt stiffness also depends on object mass. Use `tools/probe_grasp.py` to measure what an object actually feels like.
 
@@ -105,6 +105,32 @@ Stability knobs under `glove:` in `sim.yaml`: `filter_hz` low-passes the feedbac
 ```
 python tools/glove_monitor.py --port COM4
 ```
+
+## Evaluation
+
+```
+python tools/evaluate_session.py ../logs/<session>              # writes ../logs/<session>/evaluation/
+python tools/evaluate_session.py ../logs/<session> --out figs/
+```
+
+Turns a session folder into the report figures (PDF and PNG, sized for a standard LaTeX article), `grasps.csv`, `stiffness.csv` and `results.json`:
+
+- Grasps: per channel, contact episodes from `feedback_*` while engaged and while the glove renders torque (torque-on flag, closure past `CLOSURE_FADE_IN`); gaps under 0.1 s are merged, touches under 0.2 s dropped.
+- Rendered stiffness (`stiffness_curves`, `stiffness_slopes`): applied torque over closure from contact onset to peak closure, linear fit below 95 % of the applied torque cap, mean and std per object type. The object type comes from the segment's scene; scenes with several object types are labelled mixed, so record stiffness with `scenes/single_ball_soft.yaml` and `scenes/single_ball_hard.yaml`.
+- Torque tracking (`torque_tracking`): delay of applied after sent torque by cross-correlation, gain and offset (tendon tension) below the cap. The cap is `SERVO_CURRENT_LIMIT_MA` times `SERVO_TORQUE_NM_PER_A`, read from `firmware/src/config.h` (0.075 Nm today, while the host sends up to `torque_limit`).
+- Timing (`timing`): sim loop period and glove round trip with mean, p99 and max. Glove frame loss is not in the log (no glove seq column); rows without glove state and the timeout flag are reported instead.
+- Applied torque is servo current times the estimated `SERVO_TORQUE_NM_PER_A`, not a measured fingertip force; this note is in `results.json` and in the figure labels.
+
+## Blind test
+
+Two balls that look the same and only differ in `contact_time` (`ball_blind_soft`, `ball_blind_hard`: same size, mass and colour, `deformable: false`). `scenes/blind_ball.yaml` draws one of them at random at every start and every reset_new. Start the sim with it (Unreal on or `unreal.enabled: true`, the runner uses the command port), then the runner in a second terminal:
+
+```
+python -m haptic_sim --fingers glove --scene scenes/blind_ball.yaml   # mjpython on macOS
+python tools/blind_test.py --trials 20
+```
+
+Each trial sends reset_new on UDP 9872 and reads the new draw from the scene json in the newest session folder. The operator grasps and says soft or hard, the experimenter types `s` or `h` (`r` redraws without answering, `q` ends early and saves). The truth is printed only at the end with accuracy and a one-sided binomial p-value against chance; `blind_test_<time>.json` and `.csv` go into the session folder and `evaluate_session.py` picks them up. The sim terminal prints the object id of every draw, so keep it out of the operator's view.
 
 ## Tools
 

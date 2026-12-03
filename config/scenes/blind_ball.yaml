@@ -1,0 +1,16 @@
+environment: lab                  # none | lab | kitchen | studio, key in Project Settings > Haptic Glove > Environments
+
+table:
+  position: [0.5, 0.0]
+  size: [0.8, 0.6, 0.04]
+  height: 0.75
+  rgba: [0.55, 0.45, 0.35, 1]
+
+slots:
+  - [-0.1, 0.0]
+
+sample:
+  from: [ball_blind_soft, ball_blind_hard]
+  count: 1
+  replace: true                    # true | false, allow the same type twice
+  seed: null                       # integer for a repeatable draw, null = new draw at every start and reset_new

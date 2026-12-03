@@ -48,3 +48,23 @@ cylinder_medium:
   contact_time: 0.008
   damping_ratio: 1.0
   deformable: false
+
+ball_blind_soft:
+  shape: sphere
+  size: [0.035]
+  mass: 0.06
+  rgba: [0.6, 0.6, 0.6, 1]
+  friction: 1.0
+  contact_time: 0.015
+  damping_ratio: 1.0
+  deformable: false
+
+ball_blind_hard:
+  shape: sphere
+  size: [0.035]
+  mass: 0.06
+  rgba: [0.6, 0.6, 0.6, 1]
+  friction: 1.0
+  contact_time: 0.003
+  damping_ratio: 1.0
+  deformable: false
