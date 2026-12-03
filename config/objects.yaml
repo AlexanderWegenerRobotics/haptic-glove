@@ -4,7 +4,7 @@ ball_soft:
   mass: 0.05
   rgba: [0.85, 0.3, 0.3, 1]
   friction: 1.0
-  contact_time: 0.015               # contact time constant in s, larger = softer, >= 2 * timestep
+  contact_time: 0.04               # contact time constant in s, larger = softer, >= 2 * timestep
   damping_ratio: 1.0
   deformable: true                 # true | false, visual squash in Unreal
   visual: ""                       # optional mesh key in Project Settings > Haptic Glove > Object Visuals, empty = primitive
@@ -55,7 +55,7 @@ ball_blind_soft:
   mass: 0.06
   rgba: [0.6, 0.6, 0.6, 1]
   friction: 1.0
-  contact_time: 0.015
+  contact_time: 0.04
   damping_ratio: 1.0
   deformable: false
 

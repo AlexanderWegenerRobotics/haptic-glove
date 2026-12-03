@@ -43,7 +43,9 @@ Useful overrides:
 
 `pose_source: vive` reads the wand or Vive Tracker through pyopenvr as a background app, so it runs next to Unreal. SteamVR must be running. `finger_source: trigger` closes all fingers with the wand trigger. Device, polling rate, wrist offset and button mapping are under `tracking:` in `sim.yaml`.
 
-Calibration maps SteamVR space into the sim world and the way you hold the device onto the hand. Hold the hand where it should rest, palm down and fingers forward like the sim hand, look forward (or set `yaw_from: device` and point the wand forward) and run calibrate: the wrist lands on `start_pose` in position and orientation, and the forward direction becomes +x. It is saved to `config/calibration.yaml` (not in git). Redo it after moving the base station, redoing the SteamVR room setup or switching between wand and tracker.
+Calibration maps SteamVR space into the sim world and the way you hold the device onto the hand. Hold the hand where it should rest, palm down and fingers forward like the sim hand, look forward (or set `yaw_from: device` and point the wand forward) and run calibrate: the wrist lands on `start_pose` in position and orientation, the forward direction becomes +x, and hand and objects go back to the start like a reset, so the ghost sits on the sim hand and engages at once. It is saved to `config/calibration.yaml` (not in git). Redo it after moving the base station, redoing the SteamVR room setup or switching between wand and tracker.
+
+Vive Tracker on the glove: `device: tracker`, `yaw_from: device` with `device_forward` set to the tracker axis that points along the fingers, and `wrist_offset` the hand root (wrist crease, middle of the palm width, mid palm thickness) in the tracker frame. `python tools/tracker_axes.py` measures both axes from a palm-down hold and a 20 cm slide along the fingers; `--root FORWARD THUMB UP` converts a ruler measurement from the tracker base to the hand root (m, hand axes) into `wrist_offset`. For the current mount: forward is tracker +y, thumb side +x, back of the hand -z. The tracker has no buttons, so set all `tracking.buttons` to `none` and use the terminal.
 
 Each run starts in waiting: the sim hand holds still and a blue ghost shows the tracked hand. Bring the ghost onto the sim hand (within `engage_distance` and `engage_angle`) to engage. Tracking loss longer than `lost_timeout` releases the hand back to waiting.
 
@@ -55,11 +57,22 @@ Type in the terminal and press Enter, or use the wand buttons (mapping in `track
 |---|---|---|
 | r | menu | reset same: objects and hand back to the start, back to waiting |
 | n | grip | reset new: new random draw (new scene id), viewer reopens |
-| c | trackpad | calibrate |
+| c | trackpad | calibrate now, `c 5` after a 5 s countdown (both hands busy) |
 | s | | stop: freeze hand and fingers until resume |
 | g | | resume: leave stop, engage again |
 | h | | switch hand (rebuilds the scene) |
 | q | | quit |
+
+### Run order with the glove and the tracker
+
+1. SteamVR running, tracker green; optionally start the Unreal renderer.
+2. `python -m haptic_sim` (or with `--scene ...`), wait for `glove connected`.
+3. Glove button: calibrate (hand open and still until `glove calibrated`), then press again for active.
+4. Type `c 5`, put the hand on the rest spot palm down with the fingers forward and hold it until `calibrate: yaw ...`. The ghost lands on the sim hand and it prints `engaged`; torque is only on from here.
+5. Grasp. After a release (`tracking lost, hand released`) or between trials type `r` and put the hand back on the rest spot to engage again.
+6. Glove button press switches the glove off at any time; `s` stops the sim hand.
+
+The glove calibration only zeroes the finger closures and the tracking calibration only aligns the hand pose, so they are independent, but doing the glove first means the fingers are open and live when the hand engages.
 
 The renderer sends the same commands as JSON on UDP 9872 (`protocol/unreal_udp.md`), e.g. calibrate with a countdown so the operator can look forward first.
 

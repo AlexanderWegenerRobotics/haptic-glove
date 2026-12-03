@@ -1,3 +1,4 @@
+import math
 import threading
 import time
 from typing import Callable, ContextManager
@@ -58,6 +59,7 @@ class PhysicsLoop(threading.Thread):
         self.calibrate_at = None
         self.exit_reason = "stopped"
         self.exit_args = {}
+        self.countdown_shown = None
         self.stop_event = threading.Event()
         self.state = {"t": 0.0, "cmd": np.zeros(3), "closure": np.zeros(3), "feedback": np.zeros(3)}
 
@@ -76,6 +78,7 @@ class PhysicsLoop(threading.Thread):
             if self.stop_event.is_set():
                 break
             now = time.perf_counter()
+            self._print_countdown(now)
             if self.calibrate_at is not None and now >= self.calibrate_at:
                 self.calibrate_at = None
                 self._calibrate()
@@ -138,25 +141,37 @@ class PhysicsLoop(threading.Thread):
         '''Seconds until a pending calibration, 0 when none is pending.'''
         return 0.0 if self.calibrate_at is None else max(0.0, self.calibrate_at - now)
 
+    def _print_countdown(self, now: float) -> None:
+        '''Print the remaining whole seconds of a pending calibration once per second.'''
+        shown = math.ceil(self._countdown(now)) if self.calibrate_at is not None else None
+        if shown != self.countdown_shown:
+            self.countdown_shown = shown
+            if shown:
+                print(f"calibrate in {shown}")
+
     def _calibrate(self) -> None:
         '''Calibrate tracking now and publish the new alignment.'''
         if self.tracking is None:
             print("calibrate needs SteamVR tracking (pose_source vive)")
         elif self.tracking.calibrate():
-            self.session.reset()
+            self._reset_same()
             if self.publisher is not None:
                 self.publisher.set_tracking(self.tracking.calibration.as_dict())
+
+    def _reset_same(self) -> None:
+        '''Put hand and objects back to the start, count a new trial and wait for engage again.'''
+        with self.lock():
+            mujoco.mj_resetData(self.model, self.data)
+            mujoco.mj_forward(self.model, self.data)
+        self.session.reset()
+        self.session.trial += 1
+        print(f"reset, trial {self.session.trial}")
 
     def _apply_command(self, command: dict) -> None:
         '''Apply one session command between steps; reset_new, set_hand and quit end the loop for the app.'''
         name = command["command"]
         if name == "reset_same":
-            with self.lock():
-                mujoco.mj_resetData(self.model, self.data)
-                mujoco.mj_forward(self.model, self.data)
-            self.session.reset()
-            self.session.trial += 1
-            print(f"reset, trial {self.session.trial}")
+            self._reset_same()
         elif name == "calibrate":
             delay = float(command.get("delay", 0.0))
             self.calibrate_at = time.perf_counter() + delay

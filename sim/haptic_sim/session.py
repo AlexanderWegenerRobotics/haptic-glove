@@ -14,8 +14,8 @@ COMMANDS = ("reset_same", "reset_new", "calibrate", "stop", "resume", "set_hand"
 HAND_TYPES = ("dexterous", "parallel_jaw")
 TERMINAL_KEYS = {"r": "reset_same", "n": "reset_new", "c": "calibrate", "s": "stop", "g": "resume", "h": "set_hand",
                  "q": "quit"}
-TERMINAL_HELP = ("commands (type + Enter): r reset, n new scene, c calibrate, s stop, g resume, h switch hand, "
-                 "q quit")
+TERMINAL_HELP = ("commands (type + Enter): r reset, n new scene, c calibrate (c 5: in 5 s), s stop, g resume, "
+                 "h switch hand, q quit")
 
 
 class CommandQueue:
@@ -46,8 +46,13 @@ def start_terminal_commands(commands: CommandQueue) -> threading.Thread:
     def run():
         '''Map each typed line to a command.'''
         for line in sys.stdin:
-            key = line.strip().lower()
-            if key in TERMINAL_KEYS:
+            key, *args = line.strip().lower().split() or [""]
+            if key == "c" and args:
+                try:
+                    commands.put("calibrate", delay=float(args[0]))
+                except ValueError:
+                    print(TERMINAL_HELP)
+            elif key in TERMINAL_KEYS:
                 commands.put(TERMINAL_KEYS[key])
             elif key:
                 print(TERMINAL_HELP)

@@ -8,7 +8,6 @@ import numpy as np
 import yaml
 
 STEAMVR_TO_MUJOCO = np.array([[0.0, 0.0, -1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
-DEVICE_FORWARD = np.array([0.0, 0.0, -1.0])
 BUTTON_BITS = {"menu": 1, "grip": 2, "trackpad": 32}
 TRIGGER_AXIS = 1
 RESOLVE_INTERVAL = 1.0
@@ -93,6 +92,7 @@ class TrackingSystem:
         self.device = str(tcfg["device"])
         self.period = 1.0 / tcfg["rate"]
         self.yaw_from = tcfg["yaw_from"]
+        self.device_forward = np.array(tcfg["device_forward"], float)
         self.offset_pos = np.array(tcfg["wrist_offset"], float)
         self.buttons = {cmd: BUTTON_BITS[b] for cmd, b in tcfg["buttons"].items() if b != "none"}
         self.start_position = np.array(cfg["hand"]["start_pose"]["position"], float)
@@ -211,7 +211,7 @@ class TrackingSystem:
             print("calibrate: device or headset not tracked, nothing changed")
             return False
         rot, pos = device
-        forward = STEAMVR_TO_MUJOCO @ (-hmd[0][:, 2] if self.yaw_from == "hmd" else rot @ DEVICE_FORWARD)
+        forward = STEAMVR_TO_MUJOCO @ (-hmd[0][:, 2] if self.yaw_from == "hmd" else rot @ self.device_forward)
         yaw = -math.atan2(forward[1], forward[0])
         world = yaw_matrix(yaw) @ STEAMVR_TO_MUJOCO
         grip = mat_to_quat((world @ rot).T @ self.start_rot)
