@@ -22,6 +22,10 @@ Session `20261203_150639` (single_ball_hard, VR renderer): engaged without a rel
 
 ![grasp and lift](figures/grasp_lift.png)
 
+Operator view of the same four lifts: [video/vr_grasp_lift_150639.mp4](video/vr_grasp_lift_150639.mp4) (22 s, cut from the Unreal session recording at log time 55 to 77 s, no audio).
+
+![VR operator view](figures/vr_grasp_frame.png)
+
 Grasping with only the MuJoCo viewer was harder (no clear lift in `20261203_150500`); with the headset the reach and grasp were intuitive.
 
 ## Torque scaling
@@ -76,4 +80,5 @@ Session `20261203_150639` with Unreal on the same PC: sim period mean 1.001 ms, 
 
 - `figures/`: `grasp_lift`, `soft_vs_hard_stiffness`, `contact_time_probe` from `make_figures.py`; the other figures are copied from `sim/tools/evaluate_session.py` output.
 - `data/results_<session>.json`: evaluation results per session.
+- `video/`: short clip from the Unreal operator recording. The full recordings (30 to 130 MB) stay in `logs/<session>/video_operator.mp4` with chapters per trial in `video_operator.json`.
 - `make_figures.py`: regenerates the three own figures from `logs/` (the logs are not in git).

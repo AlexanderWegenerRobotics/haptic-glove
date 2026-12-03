@@ -35,6 +35,7 @@ logs/
 *.csv
 *.npz
 *.mp4
+!docs/results/**/*.mp4
 
 *.3mf
 *.gcode
