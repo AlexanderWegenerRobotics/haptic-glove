@@ -33,11 +33,13 @@ if sys.platform == "win32":
     _precise_time.restype = None
 
     def unix_now() -> float:
+        '''Unix time with sub-millisecond resolution on Windows.'''
         ticks = ctypes.c_uint64()
         _precise_time(ctypes.byref(ticks))
         return ticks.value * 1e-7 - 11644473600.0
 else:
     unix_now = time.time
+
 STATUS = struct.Struct("<IIf")
 POSE = struct.Struct("<7f")
 COUNT = struct.Struct("<H")

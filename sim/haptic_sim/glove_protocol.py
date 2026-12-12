@@ -31,6 +31,8 @@ ACCEL_G_PER_LSB = 0.061e-3
 
 @dataclass
 class GloveState:
+    '''State frame from the glove.'''
+
     seq: int
     t_us: int
     closure: np.ndarray
@@ -85,6 +87,8 @@ class GloveState:
 
 @dataclass
 class Feedback:
+    '''Feedback frame from the host.'''
+
     seq: int
     echo_seq: int
     echo_t_us: int
@@ -101,6 +105,8 @@ class Feedback:
 
 @dataclass
 class ImuSample:
+    '''IMU frame from the glove, gyro in rad/s and accel in g.'''
+
     index: int
     t_us: int
     gyro: np.ndarray

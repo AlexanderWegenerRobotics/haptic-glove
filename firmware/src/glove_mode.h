@@ -9,7 +9,7 @@ public:
     /** Take the current button level as released so a button held at boot does not switch on. */
     void begin();
 
-    /** Debounce the button, step off -> calibrate -> active -> off, settle the calibration and ramp the tension; returns true once when the zero point is to be captured. */
+    /** Step the button state machine and ramp the tension; true once when the zero point is to be captured. */
     bool update(const float closure[NUM_CHANNELS], bool stub, bool fault, float dt);
 
     /** Current state. */

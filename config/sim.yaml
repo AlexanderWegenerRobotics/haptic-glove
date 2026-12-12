@@ -30,7 +30,7 @@ tracking:
   rate: 500                        # SteamVR polling rate in Hz
   yaw_from: device                 # hmd | device, forward at calibrate: headset view or device_forward
   device_forward: [0.054, 0.998, 0.026] # device axis pointing forward at calibrate, wand [0, 0, -1], tracker: tools/tracker_axes.py
-  calibration: calibration.yaml    # written by calibrate (alignment + grip), redo after moving the base station or changing the device
+  calibration: calibration.yaml    # written by calibrate, redo after moving the base station or changing the device
   wrist_offset: [0.020, -0.112, 0.039] # hand root position in the device frame, m
   buttons:                         # menu | grip | trackpad | none
     reset_same: none
@@ -53,16 +53,16 @@ glove:
   damping: 0.0                     # Nm s per unit closure, glove-side damping on closing speed while in contact
   slew_rate: 50                    # Nm/s, glove-side torque rate limit, 0 = off
   timeout: 0.05                    # s without glove state before the viewer sliders take over
-  thumb_source: tendon             # tendon | imu | max, closure that drives the sim thumb (torque always acts through the tendon servo)
+  thumb_source: tendon             # tendon | imu | max, closure that drives the sim thumb
   thumb_imu:
     filter_gain: 1.0               # 1/s, accelerometer tilt correction of each IMU's orientation filter
     accel_gate: 0.15               # g, tilt correction only while |accel| is within 1 g +- this
-    bias_gyro_max: 0.3             # rad/s, faster samples are left out of the gyro bias (taken while the glove calibrates)
+    bias_gyro_max: 0.3             # rad/s, faster samples are left out of the gyro bias
     bias_min_samples: 50           # still samples per IMU needed to update the bias
     reset_closure: 0.03            # tendon closure below which the thumb counts as open for the reset
     reset_gyro: 0.15               # rad/s, both IMUs below this count as still
     reset_still: 0.5               # s open and still before R_PT is pulled back to the open pose
-    reset_max_imu: 0.35            # no reset while the IMU closure is above this (opposition the tendon does not see)
+    reset_max_imu: 0.35            # no reset while the IMU closure is above this
     min_angle: 15                  # deg, smallest open-to-pinch rotation accepted by the calibration
     stale: 0.1                     # s without palm or thumb samples before the IMU closure is NaN
 

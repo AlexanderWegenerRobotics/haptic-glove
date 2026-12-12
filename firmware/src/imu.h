@@ -16,7 +16,7 @@ public:
     /** Start I2C and set up every configured IMU that answers. */
     void begin();
 
-    /** Read the next IMU in turn, or retry one missing IMU once per IMU_RETRY_MS; true when sample holds a new reading. */
+    /** Read the next IMU in turn or retry a missing one; true when sample holds a new reading. */
     bool update(ImuSample &sample);
 
     /** Number of IMUs currently answering. */

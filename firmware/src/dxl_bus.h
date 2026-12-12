@@ -19,7 +19,7 @@ public:
     /** Write one register of the same size on several servos in one packet, without replies. */
     void sync_write(uint16_t addr, uint8_t size, const uint8_t *ids, const uint32_t *values, uint8_t count);
 
-    /** Read len bytes from several servos with one request into out (count x len) and their status error bytes; returns how many answered. */
+    /** Bulk read len bytes from several servos into out and their error bytes; returns how many answered. */
     uint8_t sync_read(uint16_t addr, uint8_t len, const uint8_t *ids, uint8_t count, uint8_t *out, bool *ok, uint8_t *errors);
 
     /** Restart one servo, which clears a hardware error alert; it answers again after it has booted. */

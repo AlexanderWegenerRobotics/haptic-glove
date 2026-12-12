@@ -46,7 +46,7 @@ def tilt(accel: np.ndarray) -> np.ndarray:
 
 
 class Attitude:
-    '''Orientation of one IMU: gyro integration with proportional accelerometer tilt correction (Mahony without integral term).'''
+    '''Orientation of one IMU: gyro integration with accelerometer tilt correction (proportional Mahony).'''
 
     def __init__(self, gain: float, gate: float):
         '''Set the tilt correction gain in 1/s and the accel norm window around 1 g in which it acts.'''
@@ -74,7 +74,7 @@ class Attitude:
 
 
 class ThumbImu:
-    '''Thumb closure from the rotation of the thumb IMU relative to the palm IMU, with two-pose calibration and open-hand reset.'''
+    '''Thumb closure from the thumb IMU rotation relative to the palm, two-pose calibration and open-hand reset.'''
 
     def __init__(self, gcfg: dict):
         '''Read the thumb_imu settings from the glove config.'''
@@ -119,7 +119,7 @@ class ThumbImu:
         return float(np.clip(self.axis @ so3_log(self.r0.T @ r_pt) / self.phi1, 0.0, 1.0))
 
     def update(self, samples: list, tendon: float, calibrating: bool, now: float) -> None:
-        '''Run the filters on new (receive time, sample) pairs, collect the gyro bias while calibrating, apply the reset and update the closures.'''
+        '''Filter new samples, collect the gyro bias while calibrating, apply the reset and update the closures.'''
         if calibrating and not self.was_calibrating:
             self.bias_sum, self.bias_n = [np.zeros(3), np.zeros(3)], [0, 0]
         for received, s in samples:

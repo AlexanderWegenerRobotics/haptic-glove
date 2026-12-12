@@ -11,7 +11,7 @@ public:
     /** Sync read position and current; closure 0 open, 1 closed, torque positive when resisting closing. */
     void read(float closure[NUM_CHANNELS], float torque[NUM_CHANNELS]) override;
 
-    /** Convert resisting torque (faded in over the first CLOSURE_FADE_IN of closure, none below open) plus the bias (at any closure) to goal currents, sync write them, then handle recovery and slow polling. */
+    /** Write resisting torque (faded in near open) plus bias as goal currents, then handle recovery and slow polling. */
     void write(const float torque[NUM_CHANNELS], bool enable, const float bias[NUM_CHANNELS]) override;
 
     /** Present velocity from the last sync read in rad/s, positive when closing. */

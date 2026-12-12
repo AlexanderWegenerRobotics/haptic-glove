@@ -83,8 +83,8 @@ class GloveLink:
     '''Receives glove states in a background thread and answers each one at once with the latest feedback.'''
 
     def __init__(self, gcfg: dict):
-        '''Open the transport and start the receive thread.'''
-        sys.setswitchinterval(0.0002)  # default 5 ms GIL slices would add up to 5 ms to every reply
+        '''Open the transport, shorten the GIL slice (5 ms default delays replies) and start the receive thread.'''
+        sys.setswitchinterval(0.0002)
         self.transport = open_transport(gcfg)
         self.torque_scale = gcfg["torque_scale"]
         self.torque_limit = gcfg["torque_limit"]
@@ -127,7 +127,7 @@ class GloveLink:
         return state
 
     def take_stats(self) -> dict:
-        '''Frame count, lost frames, round trips in ms, IMU samples per name and IMU read and cycle busy times in ms since the last call.'''
+        '''Frames, lost frames, round trips and IMU rates and timings since the last call.'''
         with self.lock:
             stats = {"frames": self.frames, "lost": self.lost, "crc_errors": self.parser.crc_errors,
                      "rtt_ms": np.array(self.rtts) / 1000.0, "imu": dict(self.imu_counts),

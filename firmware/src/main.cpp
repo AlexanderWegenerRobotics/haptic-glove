@@ -67,7 +67,7 @@ void led(float r, float g, float b) {
     neopixelWrite(RGB_LED_PIN, uint8_t(r * RGB_LED_LEVEL), uint8_t(g * RGB_LED_LEVEL), uint8_t(b * RGB_LED_LEVEL));
 }
 
-/** Red fast blink fault, red slow blink servos not found, red solid off, orange blink settling and solid calibrated, green solid torque on, slow blink waiting for the sim, short heartbeat without host. */
+/** Show fault, glove state and host link on the RGB LED (table in firmware/README.md). */
 void update_leds(GloveState gs, bool calibrated, bool fault, bool missing, bool timeout, bool enable) {
     uint32_t ms = millis();
     if (fault) return led(blink(ms, LED_FAST_BLINK_MS) ? 1 : 0, 0, 0);

@@ -12,7 +12,7 @@ public:
     /** Read closure (0 open, 1 closed) and measured torque in Nm per channel. */
     virtual void read(float closure[NUM_CHANNELS], float torque[NUM_CHANNELS]) = 0;
 
-    /** Command a resisting torque in Nm per channel plus a bias in Nm per channel (tension and compensation, toward open when positive, at any closure); enable false drops the resisting torque. */
+    /** Command resisting torque plus bias (tension and compensation, positive toward open) in Nm; enable false drops the resisting part. */
     virtual void write(const float torque[NUM_CHANNELS], bool enable, const float bias[NUM_CHANNELS]) = 0;
 
     /** Servo shaft velocity in rad/s per channel, positive when closing. */

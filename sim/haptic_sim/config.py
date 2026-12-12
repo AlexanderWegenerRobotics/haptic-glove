@@ -12,6 +12,8 @@ HAND_MODELS = {"dexterous": "hands/dexterous.xml", "parallel_jaw": "hands/parall
 
 @dataclass
 class ObjectType:
+    '''Object library entry: shape, size, mass, color and contact softness.'''
+
     name: str
     shape: str
     size: list
@@ -38,6 +40,8 @@ class ObjectType:
 
 @dataclass
 class ObjectInstance:
+    '''One object placed in a scene.'''
+
     id: str
     type: ObjectType
     position: list
@@ -46,6 +50,8 @@ class ObjectInstance:
 
 @dataclass
 class TableSpec:
+    '''Table position, size, height and color.'''
+
     position: list
     size: list
     height: float
@@ -54,6 +60,8 @@ class TableSpec:
 
 @dataclass
 class SceneSpec:
+    '''Resolved scene: table, objects, random seed and environment.'''
+
     name: str
     table: TableSpec
     objects: list

@@ -114,7 +114,7 @@ class GloveFingers(FingerSource):
         self.filtered = np.zeros(len(CHANNELS))
 
     def read(self, t):
-        '''Latest glove closures with the thumb from glove.thumb_source, open hand while the glove is off or calibrating, None while it is silent so the sliders take over.'''
+        '''Glove closures with the thumb from glove.thumb_source; open while not active, None while the glove is silent.'''
         state = self.link.latest()
         now = time.perf_counter()
         self.tendon = float(np.clip(state.closure[0], 0.0, 1.0)) if state is not None else np.nan

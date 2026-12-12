@@ -4,7 +4,7 @@
 
 class TorqueShaper {
 public:
-    /** Turn the host torque into the servo torque: contact damping on closing velocity, slew limit, clamp, soft start after enabling; zero when disabled. */
+    /** Host torque to servo torque: contact damping, slew limit, clamp and soft start; zero when disabled. */
     void update(const float closure[NUM_CHANNELS], const float target[NUM_CHANNELS], float damping, float slew,
                 bool enable, float dt, float out[NUM_CHANNELS]);
 

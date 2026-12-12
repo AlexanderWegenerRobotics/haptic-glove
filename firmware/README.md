@@ -73,9 +73,9 @@ Tuning, glove on and active, without the sim: raise `FRICTION_COULOMB_NM` in sma
 
 The servos need IDs 1-3, 1 Mbps and Return Delay 0 in their EEPROM (done once with the bench sketches `servo_id` and `servo_bus`). The firmware pings IDs 1-3 at boot and then every second until all three answer; until then it runs the stub and sets the STUB flag, so the servo supply can be switched on before or after the ESP. `USE_STUB = true` forces the stub.
 
-Per channel in `config.h`: `SERVO_IDS` (channel order thumb, index, middle), `SERVO_CLOSE_DIR`, open position and `SERVO_RANGE_DEG`. Without the glove mechanics `SERVO_OPEN_AT_BOOT = true` takes the horn position at the moment the servos are found (ESP reset or servo supply on) as open, and closed is `SERVO_RANGE_DEG` further in the closing direction. `SERVO_TORQUE_NM_PER_A` is an estimate until measured. `SERVO_CURRENT_LIMIT_MA` should match the Current Limit in the servo EEPROM.
+Per channel in `config.h`: `SERVO_IDS` (channel order thumb, index, middle), `SERVO_CLOSE_DIR`, open position and `SERVO_RANGE_DEG`. Without the glove mechanics `SERVO_OPEN_AT_BOOT = true` takes the horn position at the moment the servos are found (ESP reset or servo supply on) as open, and closed is `SERVO_RANGE_DEG` further in the closing direction. `SERVO_TORQUE_NM_PER_A` is an estimate, not a measured value. `SERVO_CURRENT_LIMIT_MA` should match the Current Limit in the servo EEPROM.
 
-## Test with servos, without mechanics
+## Bench test with servos
 
 1. Switch on the servo supply, put the glove on, press the button once and hold the hand open until the LED turns solid orange, then press again.
 2. `python tools/glove_monitor.py --port COM4 --torque 0.05`: flags show no stub, closures follow the horns when turned by hand (0 at boot position, 1 after `SERVO_RANGE_DEG`). If a closure goes negative when closing, flip that channel's `SERVO_CLOSE_DIR`.

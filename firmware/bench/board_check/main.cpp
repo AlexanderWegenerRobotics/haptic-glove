@@ -280,7 +280,7 @@ void probe_toggle() {
     }
 }
 
-/** Find which TCA channel line the probe pin touches by pulling the main SDA or SCL low with each channel selected. */
+/** Find which TCA channel line the probe pin touches. */
 void data_check() {
     out("\n=== data line check: jumper from GPIO %d to the header pin ===\n", PROBE_PIN);
     const int lines[2] = {SDA_PIN, SCL_PIN};
@@ -334,7 +334,7 @@ void servo_info(uint8_t id, uint32_t baud) {
         (long)int32_t(pos), int32_t(pos) * 0.088f, (unsigned long)hw_err);
 }
 
-/** Send test bytes on the half-duplex line and check that they come back on RX, which proves GPIO 5 -> 1 kOhm -> DATA -> GPIO 6. */
+/** Check that bytes sent on the half-duplex line come back on RX (GPIO 5 -> 1 kOhm -> DATA -> GPIO 6). */
 void echo_test() {
     const uint8_t pattern[8] = {0x55, 0xAA, 0x00, 0xFF, 0x12, 0x34, 0x56, 0x78};
     Serial1.begin(1000000, SERIAL_8N1, SERVO_RX_PIN, SERVO_TX_PIN);
