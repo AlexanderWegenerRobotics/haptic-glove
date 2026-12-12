@@ -3,6 +3,7 @@
 #include "config.h"
 #include "friction_comp.h"
 #include "glove_mode.h"
+#include "imu.h"
 #include "protocol.h"
 #include "servos_stub.h"
 #include "servos_xl330.h"
@@ -13,6 +14,7 @@ StubServos stub_servos;
 Servos *servos = &stub_servos;
 TorqueShaper shaper;
 FrictionComp friction;
+Imus imus;
 
 FrameParser usb_parser;
 FrameParser uart_parser;
@@ -96,6 +98,7 @@ void setup() {
     Serial0.setRxBufferSize(1024);
     Serial0.begin(UART_BAUD);
     stub_servos.begin();
+    imus.begin();
     try_servos();
     next_state_us = micros();
 }
@@ -149,6 +152,22 @@ void loop() {
     size_t len = encode_frame(TYPE_STATE, &state, sizeof(state), frame);
     send(Serial, frame, len);
     send(Serial0, frame, len);
+
+    uint32_t imu_start = micros();
+    ImuSample sample;
+    if (state_seq % IMU_EVERY_N_CYCLES == 0 && imus.update(sample)) {
+        uint32_t done = micros();
+        ImuPayload imu{};
+        imu.index = sample.index;
+        imu.t_us = sample.t_us;
+        memcpy(imu.gyro, sample.gyro, sizeof(imu.gyro));
+        memcpy(imu.accel, sample.accel, sizeof(imu.accel));
+        imu.read_us = uint16_t(min(done - imu_start, uint32_t(UINT16_MAX)));
+        imu.busy_us = uint16_t(min(done - now, uint32_t(UINT16_MAX)));
+        len = encode_frame(TYPE_IMU, &imu, sizeof(imu), frame);
+        send(Serial, frame, len);
+        send(Serial0, frame, len);
+    }
 
     update_leds(glove.state(), glove.calibrated(), fault, missing, timeout, enable);
 }

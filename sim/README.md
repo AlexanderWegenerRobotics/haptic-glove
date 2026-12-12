@@ -61,6 +61,8 @@ Type in the terminal and press Enter, or use the wand buttons (mapping in `track
 | s | | stop: freeze hand and fingers until resume |
 | g | | resume: leave stop, engage again |
 | h | | switch hand (rebuilds the scene) |
+| o | | thumb IMU: store the open pose |
+| p | | thumb IMU: store the pinch pose |
 | q | | quit |
 
 ### Run order with the glove and the tracker
@@ -90,7 +92,7 @@ Every start of the sim is one session with its own folder `logs/<YYYYmmdd_HHMMSS
 
 - `session.json` config, segment list (with `ended_by`: stop, reset_new, quit, ...) and the trial table (trial number, segment, wall clock start and end), rewritten after every segment
 - `scene_<nn>_<id>.json` scene description for the renderer
-- `scene_<nn>_<id>.npz` per-step log (`data`, `fields`, `meta`), one per scene, split at every stop: the stop command writes the segment so far (in the background), nothing is logged while stopped, and resume starts `scene_<nn>_<id>_2.npz`, `_3`, ...; glove columns are part of these rows; `trial` counts resets across the whole session (a new scene or hand also starts a new trial), `mode` is 0 waiting / 1 engaged, `tracked_*` is the tracked wrist pose (NaN while not tracked), `wall` is Unix time
+- `scene_<nn>_<id>.npz` per-step log (`data`, `fields`, `meta`), one per scene, split at every stop: the stop command writes the segment so far (in the background), nothing is logged while stopped, and resume starts `scene_<nn>_<id>_2.npz`, `_3`, ...; glove columns are part of these rows; `thumb_tendon`, `thumb_imu` and `thumb_imu_raw` are the thumb closure from the tendon, from the IMUs and from the IMUs without the open-hand reset, logged whatever `thumb_source` is (NaN without glove or before the IMU calibration), while `cmd_thumb` is the closure the sim used; `trial` counts resets across the whole session (a new scene or hand also starts a new trial), `mode` is 0 waiting / 1 engaged, `tracked_*` is the tracked wrist pose (NaN while not tracked), `wall` is Unix time
 - `video_<stream>.mp4` and `video_<stream>.json` from Unreal: the operator view with game audio and microphone, one chapter per trial; the json maps frames to Unix time, trial and sim time; Unreal closes the take when the sim is stopped and starts a new one on resume (`video_<stream>_2.mp4`, ...)
 
 ## Unreal stream
@@ -118,6 +120,18 @@ Stability knobs under `glove:` in `sim.yaml`: `filter_hz` low-passes the feedbac
 ```
 python tools/glove_monitor.py --port COM4
 ```
+
+## Thumb from IMUs
+
+The tendon barely sees thumb opposition, so the thumb closure can also come from the palm and thumb IMUs (`glove.thumb_source: tendon | imu | max`, default tendon). The torque on the thumb still acts through the tendon servo. Code: `haptic_sim/thumb_imu.py`, settings under `glove.thumb_imu`.
+
+- Orientation per IMU: gyro integration with proportional accelerometer tilt correction (Mahony without integral term, `filter_gain`), only while |accel| is near 1 g. No magnetometer, so the yaw of the two IMUs drifts apart.
+- Gyro bias: estimated in the sim from the samples received while the glove is in its calibrate step (LED orange blinking, hand open and still), so start the sim before pressing the glove button.
+- Relative rotation R_PT = R_WP^T R_WT. Two-pose calibration in the terminal: hand open, `o`; pinch thumb to index, `p`. The rotation between the two, R0^T R1, gives the axis u and angle phi1, and the closure is c = clip(u . log(R0^T R_PT) / phi1, 0, 1). Redo it every session (the IMUs sit on Velcro); it is stored as `thumb_imu` in `session.json`.
+- Drift: while the tendon says the thumb is open (`reset_closure`), both IMUs are still (`reset_gyro`) for `reset_still` and the IMU closure is below `reset_max_imu`, R_PT is pulled back to R0. The last condition keeps an opposed but tendon-open thumb from being reset during a grasp.
+- With `imu` or `max` the thumb falls back to the tendon while the IMU closure is not available (not calibrated, or no samples for `stale`); the terminal prints the switch.
+
+Recording for the report: one session with `thumb_source: tendon` and one with `imu`, both on `scenes/single_ball_soft.yaml`, 20 grasps, hand open and still for about a second between grasps, then `python results/extract_thumb.py --tendon ../logs/<session> --imu ../logs/<session>`.
 
 ## Evaluation
 

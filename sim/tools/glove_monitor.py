@@ -46,6 +46,14 @@ def main() -> None:
                    else "no rtt")
             print(f"{s['frames']} Hz, lost {s['lost']}, crc {s['crc_errors']}, {rtt}, "
                   f"closure {np.round(state.closure, 2)}, torque {np.round(state.torque, 3)}, {', '.join(flags)}")
+            link.take_imu()
+            if s["imu"]:
+                rates = ", ".join(f"{name} {n} Hz" for name, n in sorted(s["imu"].items()))
+                read, busy = s["imu_read_ms"], s["imu_busy_ms"]
+                print(f"    imu {rates}; read mean {read.mean():.2f} max {read.max():.2f} ms; "
+                      f"cycle busy mean {busy.mean():.2f} max {busy.max():.2f} ms of 2.00")
+            else:
+                print("    imu none")
     except KeyboardInterrupt:
         pass
     link.close()

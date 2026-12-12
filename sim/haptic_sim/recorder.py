@@ -12,7 +12,7 @@ FIELDS = ["t", "period", "step_time"] + [
     f"{kind}_{c}" for kind in ("cmd", "closure", "feedback", "contact") for c in CHANNELS
 ] + ["trial", "mode"] + [f"tracked_{k}" for k in ("x", "y", "z", "qw", "qx", "qy", "qz")] + [
     f"glove_{kind}_{c}" for kind in ("sent", "torque") for c in CHANNELS
-] + ["glove_rtt", "glove_flags", "wall"]
+] + ["glove_rtt", "glove_flags", "wall", "thumb_tendon", "thumb_imu", "thumb_imu_raw"]
 
 
 class Recorder:
@@ -32,8 +32,9 @@ class Recorder:
         self.chunks = [np.empty((self.chunk, len(FIELDS)))]
         self.n = 0
 
-    def record(self, t, period, step_time, cmd, closure, feedback, contact, trial, mode, tracked, glove=None) -> None:
-        '''Append one row, growing the buffer in chunks; tracked pose and glove columns are NaN when absent.'''
+    def record(self, t, period, step_time, cmd, closure, feedback, contact, trial, mode, tracked, glove=None,
+               thumb=None) -> None:
+        '''Append one row, growing the buffer in chunks; tracked pose, glove and thumb columns are NaN when absent.'''
         if not self.enabled:
             return
         row = self.n % self.chunk
@@ -49,6 +50,7 @@ class Recorder:
             buf[17:20], buf[20:24] = tracked
         buf[24:32] = np.nan if glove is None else glove
         buf[32] = time.time()
+        buf[33:36] = np.nan if thumb is None else thumb
         self.n += 1
 
     def end_segment(self, reason: str) -> None:
@@ -81,6 +83,12 @@ class SessionLog:
     def as_dict(self) -> dict:
         '''Session id and folder for the scene message, so the renderer logs into the same folder.'''
         return {"id": self.id, "directory": str(self.directory)}
+
+    def set_info(self, key: str, value) -> None:
+        '''Store an entry in session.json, e.g. the thumb IMU calibration.'''
+        with self.lock:
+            self.info[key] = value
+            self._write()
 
     def next_stem(self, scene_id: str) -> str:
         '''File stem for the next scene, numbered in session order.'''

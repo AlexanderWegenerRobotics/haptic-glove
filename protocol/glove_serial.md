@@ -19,12 +19,12 @@ Link between the glove controller (ESP32-S3) and the sim. Closures go up, feedba
 | Field | Type | Notes |
 |---|---|---|
 | sync | 2 bytes | `0xA5 0x5A` |
-| type | u8 | `0x01` state, `0x02` feedback |
+| type | u8 | `0x01` state, `0x02` feedback, `0x03` IMU sample |
 | len | u8 | payload length in bytes, max 64 |
 | payload | len bytes | see below |
 | crc | u16 | CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) over type, len and payload |
 
-A frame with a wrong CRC is dropped and the parser resyncs on the next sync bytes.
+A frame with a wrong CRC is dropped and the parser resyncs on the next sync bytes. Both parsers skip frames with an unknown type or an unexpected length, so a new frame type does not break an older peer.
 
 ## State, glove to host (type 0x01, 38 bytes)
 
@@ -37,6 +37,21 @@ A frame with a wrong CRC is dropped and the parser resyncs on the next sync byte
 | torque | 3 × f32 | measured servo torque in Nm (from present current), 0 on the stub |
 | rtt_us | u32 | last measured round trip in µs, 0 before the first feedback |
 | flags | u8 | bit 0 not active (glove off or calibrating, no torque; the sim keeps its hand open), bit 1 torque on, bit 2 feedback timeout, bit 3 stub servos, bit 4 servo fault (a servo lost or reporting a hardware error), bit 5 calibrating, bit 6 calibrated (zero point stored, next press engages) |
+
+## IMU sample, glove to host (type 0x03, 21 bytes)
+
+Sent right after the state frame in a cycle in which an IMU was read. The glove reads one IMU per state period (`IMU_EVERY_N_CYCLES` 1) and the configured IMUs take turns, so with palm and thumb each comes at 250 Hz. A glove without IMUs sends none; the state frame and its version are unchanged.
+
+| Field | Type | Notes |
+|---|---|---|
+| index | u8 | 0 palm, 1 thumb, 2 index, 3 middle |
+| t_us | u32 | glove clock in µs at the start of the read, wraps |
+| gyro | 3 × i16 | LSM6DS3 raw, 70 mdps per LSB (±2000 dps), sensor axes |
+| accel | 3 × i16 | LSM6DS3 raw, 0.061 mg per LSB (±2 g), sensor axes |
+| read_us | u16 | duration of this I2C read (TCA select and 12 register bytes) |
+| busy_us | u16 | time from the start of this cycle to the end of the read, servo exchange included; must stay below the 2000 µs period |
+
+The IMUs run at 416 Hz output rate with block data update; the glove reads the latest sample. No bias is removed on the glove, the host estimates it.
 
 ## Feedback, host to glove (type 0x02, 33 bytes)
 

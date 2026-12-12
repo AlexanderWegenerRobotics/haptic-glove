@@ -10,12 +10,12 @@ from .tracking import quat_angle
 
 WAITING, ENGAGED, STOPPED = 0, 1, 2
 MODE_NAMES = {WAITING: "waiting", ENGAGED: "engaged", STOPPED: "stopped"}
-COMMANDS = ("reset_same", "reset_new", "calibrate", "stop", "resume", "set_hand", "quit")
+COMMANDS = ("reset_same", "reset_new", "calibrate", "stop", "resume", "set_hand", "thumb_open", "thumb_pinch", "quit")
 HAND_TYPES = ("dexterous", "parallel_jaw")
 TERMINAL_KEYS = {"r": "reset_same", "n": "reset_new", "c": "calibrate", "s": "stop", "g": "resume", "h": "set_hand",
-                 "q": "quit"}
+                 "o": "thumb_open", "p": "thumb_pinch", "q": "quit"}
 TERMINAL_HELP = ("commands (type + Enter): r reset, n new scene, c calibrate (c 5: in 5 s), s stop, g resume, "
-                 "h switch hand, q quit")
+                 "h switch hand, o thumb imu open pose, p thumb imu pinch pose, q quit")
 
 
 class CommandQueue:

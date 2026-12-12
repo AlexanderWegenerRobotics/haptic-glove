@@ -17,6 +17,15 @@ constexpr uint32_t LED_HEARTBEAT_ON_MS = 100;
 constexpr int I2C_SDA_PIN = 14;
 constexpr int I2C_SCL_PIN = 13;
 
+constexpr int IMU_SLOTS = 4;
+constexpr int8_t IMU_TCA_CHANNELS[IMU_SLOTS] = {0, 1, -1, -1};  // TCA9548A channel per IMU, order palm, thumb, index, middle | -1: not used
+constexpr uint8_t IMU_TCA_ADDR = 0x70;
+constexpr uint32_t IMU_I2C_HZ = 400000;
+constexpr uint16_t IMU_I2C_TIMEOUT_MS = 2;
+constexpr uint8_t IMU_EVERY_N_CYCLES = 1;  // 1: one IMU read per state period, IMUs take turns | 2: one read every second period
+constexpr uint16_t IMU_LOST_READS = 25;
+constexpr uint32_t IMU_RETRY_MS = 1000;
+
 constexpr uint32_t UART_BAUD = 921600;
 constexpr uint32_t STATE_PERIOD_US = 2000;
 constexpr uint32_t FEEDBACK_TIMEOUT_US = 50000;

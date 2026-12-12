@@ -6,7 +6,7 @@ from collections import deque
 
 import numpy as np
 
-from .glove_protocol import FEEDBACK_ENABLE, FrameParser, GloveState, encode_feedback
+from .glove_protocol import FEEDBACK_ENABLE, FrameParser, GloveState, ImuSample, encode_feedback
 
 U32 = 1 << 32
 
@@ -102,6 +102,10 @@ class GloveLink:
         self.frames = 0
         self.lost = 0
         self.rtts = deque(maxlen=10_000)
+        self.imu_samples = deque(maxlen=4096)
+        self.imu_counts = {}
+        self.imu_read_us = []
+        self.imu_busy_us = []
         self.connected = False
         self.stop_event = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True, name="glove")
@@ -123,13 +127,25 @@ class GloveLink:
         return state
 
     def take_stats(self) -> dict:
-        '''Frame count, lost frames and round trips in ms since the last call.'''
+        '''Frame count, lost frames, round trips in ms, IMU samples per name and IMU read and cycle busy times in ms since the last call.'''
         with self.lock:
             stats = {"frames": self.frames, "lost": self.lost, "crc_errors": self.parser.crc_errors,
-                     "rtt_ms": np.array(self.rtts) / 1000.0}
+                     "rtt_ms": np.array(self.rtts) / 1000.0, "imu": dict(self.imu_counts),
+                     "imu_read_ms": np.array(self.imu_read_us) / 1000.0,
+                     "imu_busy_ms": np.array(self.imu_busy_us) / 1000.0}
             self.frames, self.lost = 0, 0
             self.rtts.clear()
+            self.imu_counts.clear()
+            self.imu_read_us.clear()
+            self.imu_busy_us.clear()
         return stats
+
+    def take_imu(self) -> list:
+        '''Pop all IMU samples received since the last call as (receive time, sample).'''
+        out = []
+        while self.imu_samples:
+            out.append(self.imu_samples.popleft())
+        return out
 
     def close(self) -> None:
         '''Stop the thread and close the transport.'''
@@ -145,9 +161,19 @@ class GloveLink:
             for msg in self.parser.feed(data) if data else ():
                 if isinstance(msg, GloveState):
                     self._handle(msg, now)
+                elif isinstance(msg, ImuSample):
+                    self._handle_imu(msg, now)
             if self.connected and now - self.received_at > self.timeout:
                 self.connected = False
                 print("glove lost")
+
+    def _handle_imu(self, sample: ImuSample, now: float) -> None:
+        '''Queue an IMU sample for the sim and count it for the stats.'''
+        self.imu_samples.append((now, sample))
+        with self.lock:
+            self.imu_counts[sample.name] = self.imu_counts.get(sample.name, 0) + 1
+            self.imu_read_us.append(sample.read_us)
+            self.imu_busy_us.append(sample.busy_us)
 
     def _handle(self, state: GloveState, now: float) -> None:
         '''Store the state, answer it and report changes.'''

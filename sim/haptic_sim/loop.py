@@ -112,7 +112,8 @@ class PhysicsLoop(threading.Thread):
 
             if not self.session.stopped:
                 self.recorder.record(t, period, step_time, cmd, closure, feedback, contact, self.session.trial,
-                                     self.session.mode, tracked, self.finger_source.log_values())
+                                     self.session.mode, tracked, self.finger_source.log_values(),
+                                     self.finger_source.thumb_values())
             if self.duration and d.time >= self.duration:
                 self.exit_reason = "duration"
                 break
@@ -177,6 +178,10 @@ class PhysicsLoop(threading.Thread):
             self.calibrate_at = time.perf_counter() + delay
             if delay > 0:
                 print(f"calibrating in {delay:.1f} s")
+        elif name in ("thumb_open", "thumb_pinch"):
+            calibration = self.finger_source.calibrate_thumb(name.removeprefix("thumb_"))
+            if calibration is not None:
+                self.recorder.session_log.set_info("thumb_imu", calibration)
         elif name == "stop":
             self.session.stop()
             self.recorder.end_segment("stop")

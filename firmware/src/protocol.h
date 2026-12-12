@@ -9,6 +9,7 @@ constexpr uint8_t SYNC0 = 0xA5;
 constexpr uint8_t SYNC1 = 0x5A;
 constexpr uint8_t TYPE_STATE = 0x01;
 constexpr uint8_t TYPE_FEEDBACK = 0x02;
+constexpr uint8_t TYPE_IMU = 0x03;
 constexpr uint8_t MAX_PAYLOAD = 64;
 constexpr size_t MAX_FRAME = MAX_PAYLOAD + 6;
 
@@ -41,10 +42,20 @@ struct FeedbackPayload {
     float slew;
     uint8_t flags;
 };
+
+struct ImuPayload {
+    uint8_t index;
+    uint32_t t_us;
+    int16_t gyro[3];
+    int16_t accel[3];
+    uint16_t read_us;
+    uint16_t busy_us;
+};
 #pragma pack(pop)
 
 static_assert(sizeof(StatePayload) == 38, "state payload size");
 static_assert(sizeof(FeedbackPayload) == 33, "feedback payload size");
+static_assert(sizeof(ImuPayload) == 21, "imu payload size");
 
 /** CRC-16/CCITT-FALSE, chainable through crc. */
 uint16_t crc16(const uint8_t *data, size_t len, uint16_t crc = 0xFFFF);

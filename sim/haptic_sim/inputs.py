@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 
 from .hand import CHANNELS
@@ -54,6 +56,15 @@ class FingerSource:
         '''Glove columns for the run log, None for sources without a glove.'''
         return None
 
+    def thumb_values(self):
+        '''Thumb closure from tendon, from IMU and from IMU without reset for the run log, None without a glove.'''
+        return None
+
+    def calibrate_thumb(self, step: str):
+        '''Store the open or pinch pose of the thumb IMU calibration; only the glove has one.'''
+        print("thumb imu calibration needs --fingers glove")
+        return None
+
 
 class ScriptFingers(FingerSource):
     '''Slow open/close cycle on all channels, for headless tests.'''
@@ -89,21 +100,40 @@ class GloveFingers(FingerSource):
     def __init__(self, cfg: dict):
         '''Open or reuse the glove link and set up the feedback filter.'''
         from .glove import open_glove
+        from .thumb_imu import thumb_imu_for
 
         self.link = open_glove(cfg)
+        self.thumb = thumb_imu_for(self.link, cfg["glove"])
+        self.thumb_source = cfg["glove"]["thumb_source"]
+        self.tendon = np.nan
+        self.on_tendon = False
+        print(f"thumb source: {self.thumb_source}")
         cutoff = cfg["glove"]["filter_hz"]
         dt = cfg["simulation"]["timestep"]
         self.alpha = float(np.exp(-2.0 * np.pi * cutoff * dt)) if cutoff > 0 else 0.0
         self.filtered = np.zeros(len(CHANNELS))
 
     def read(self, t):
-        '''Latest glove closures, open hand while the glove is off or calibrating, None while it is silent so the sliders take over.'''
+        '''Latest glove closures with the thumb from glove.thumb_source, open hand while the glove is off or calibrating, None while it is silent so the sliders take over.'''
         state = self.link.latest()
+        now = time.perf_counter()
+        self.tendon = float(np.clip(state.closure[0], 0.0, 1.0)) if state is not None else np.nan
+        calibrating = state is not None and state.calibrating and not state.calibrated
+        self.thumb.update(self.link.take_imu(), self.tendon, calibrating, now)
         if state is None:
             return None
         if state.kill:
             return np.zeros(len(CHANNELS))
-        return np.clip(state.closure, 0.0, 1.0)
+        closure = np.clip(state.closure, 0.0, 1.0)
+        if self.thumb_source != "tendon":
+            imu = self.thumb.closure
+            if np.isfinite(imu) == self.on_tendon:
+                self.on_tendon = not self.on_tendon
+                print("thumb on tendon, IMU closure not available (calibrate with o and p)" if self.on_tendon
+                      else f"thumb on {self.thumb_source}")
+            if np.isfinite(imu):
+                closure[0] = imu if self.thumb_source == "imu" else max(closure[0], imu)
+        return closure
 
     def write_feedback(self, feedback, enable):
         '''Low-pass the feedback and send it; enable is False while not engaged or stopped.'''
@@ -116,6 +146,14 @@ class GloveFingers(FingerSource):
         if state is None:
             return None
         return np.concatenate([self.link.sent, state.torque, [state.rtt_us / 1000.0, state.flags]])
+
+    def thumb_values(self):
+        '''Thumb closure from tendon, from IMU after reset and from IMU without reset.'''
+        return np.array([self.tendon, self.thumb.closure, self.thumb.closure_raw])
+
+    def calibrate_thumb(self, step):
+        '''Store the open or pinch pose; returns the calibration after the pinch.'''
+        return self.thumb.capture(step, time.perf_counter())
 
 
 def make_pose_source(cfg: dict, tracking=None) -> PoseSource:

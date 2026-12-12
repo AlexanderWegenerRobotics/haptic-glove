@@ -21,7 +21,9 @@ The serial monitor shows binary frames now, not text. Use `sim/tools/glove_monit
 
 Servos: 3x XL330-M077-T on a 5 V supply whose GND is shared with the ESP. All DATA wires, the resistor end and GPIO 6 meet at the servo connector. Do not use the board pins labeled TX/RX (GPIO 43/44, UART0 to the USB bridge).
 
-Pins, rates, torque limit, servo mapping and stub settings are in `src/config.h`.
+Pins, rates, torque limit, servo mapping, IMU channels and stub settings are in `src/config.h`.
+
+IMUs: `IMU_TCA_CHANNELS` gives the TCA9548A channel of the palm, thumb, index and middle IMU (-1 not used). Find the channels with the `board_check` env (key `s` scans). With palm and thumb only, each is read at 250 Hz; index and middle halve that. `glove_monitor.py` shows the rate per IMU, the read time and the cycle busy time (servo exchange plus IMU read); if busy gets near 2 ms, set `IMU_EVERY_N_CYCLES = 2`.
 
 ## Files
 
@@ -29,6 +31,7 @@ Pins, rates, torque limit, servo mapping and stub settings are in `src/config.h`
 - `src/glove_mode.*` button state machine off -> calibrate -> active, calibration settling, tendon tension ramp and compensation ramp
 - `src/friction_comp.*` gear friction compensation in the direction of motion from the servo velocity register
 - `src/protocol.*` frames, CRC, parser
+- `src/imu.*` LSM6DS3 IMUs behind the TCA9548A: set up at 416 Hz, ±2 g, ±2000 dps, I2C at 400 kHz; one IMU read per state period, the configured IMUs take turns; an IMU that fails `IMU_LOST_READS` reads in a row is dropped and retried once per `IMU_RETRY_MS`, so IMUs can be plugged in while running
 - `src/torque_shaper.*` contact damping, slew limit and clamping of the host torque (parameters arrive in every feedback frame), soft start over `ENABLE_RAMP_S` whenever torque is enabled again (kill switch released, link back, fault cleared, sim engaged), so a finger closed deep into an object is not snapped open
 - `src/dxl_bus.*` Dynamixel protocol 2.0 on the half-duplex bus without buffer chip (echo discarded, bulk reads, sync read/write)
 - `src/servos_xl330.*` real servos: current mode, closure from position, resisting torque to goal current, no torque below open and a fade-in over the first 5 % of closure (`CLOSURE_FADE_IN`), so the push never switches on in one step; beyond closed it keeps pushing toward open, a tendon tension toward open at any closure (`CALIB_TENSION_NM` while calibrating, `TENDON_TENSION_NM` while active), which winds up slack when the hand opens, fade above 55 C, bus watchdog 100 ms, fault on a lost servo or hardware alert with automatic re-init or reboot
@@ -58,7 +61,7 @@ One button on GPIO 7 steps through three states:
 3. **Press: active.** The tension ramps down to `TENDON_TENSION_NM` and the sim torque fades in over `ENABLE_RAMP_S`.
 4. **Press: off.** Everything drops to zero at once.
 
-The host sees every state but active as the `KILL` flag. A small two-contact button between GPIO 7 and GND works with `KILL_SWITCH_NC = false`. A broken button wire does not switch the glove off, so keep the VR UI emergency stop as the second way out. The IMU zero point (gyro bias, gravity reference) is meant to be taken in the same calibration step once the IMUs are in this firmware.
+The host sees every state but active as the `KILL` flag. A small two-contact button between GPIO 7 and GND works with `KILL_SWITCH_NC = false`. A broken button wire does not switch the glove off, so keep the VR UI emergency stop as the second way out. The IMU gyro bias is estimated by the sim from the samples it receives while the glove is calibrating (hand open and still), so the sim should be running when you press through calibrate.
 
 ## Friction compensation
 

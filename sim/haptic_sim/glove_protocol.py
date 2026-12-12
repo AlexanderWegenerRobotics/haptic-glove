@@ -1,4 +1,5 @@
 import binascii
+import math
 import struct
 from dataclasses import dataclass
 
@@ -8,9 +9,11 @@ PROTOCOL_VERSION = 2
 SYNC = b"\xa5\x5a"
 TYPE_STATE = 0x01
 TYPE_FEEDBACK = 0x02
+TYPE_IMU = 0x03
 MAX_PAYLOAD = 64
 STATE = struct.Struct("<BII3f3fIB")
 FEEDBACK = struct.Struct("<III3fffB")
+IMU = struct.Struct("<BI3h3hHH")
 CRC = struct.Struct("<H")
 STATE_KILL = 1
 STATE_TORQUE_ON = 2
@@ -21,6 +24,9 @@ STATE_CALIBRATING = 32
 STATE_CALIBRATED = 64
 FEEDBACK_ENABLE = 1
 U32 = 1 << 32
+IMU_NAMES = ("palm", "thumb", "index", "middle")
+GYRO_RAD_S_PER_LSB = 70e-3 * math.pi / 180.0
+ACCEL_G_PER_LSB = 0.061e-3
 
 
 @dataclass
@@ -93,6 +99,21 @@ class Feedback:
         return bool(self.flags & FEEDBACK_ENABLE)
 
 
+@dataclass
+class ImuSample:
+    index: int
+    t_us: int
+    gyro: np.ndarray
+    accel: np.ndarray
+    read_us: int
+    busy_us: int
+
+    @property
+    def name(self) -> str:
+        '''IMU name from its index: palm, thumb, index or middle.'''
+        return IMU_NAMES[self.index] if self.index < len(IMU_NAMES) else f"imu{self.index}"
+
+
 def crc16(data: bytes) -> int:
     '''CRC-16/CCITT-FALSE.'''
     return binascii.crc_hqx(data, 0xFFFF)
@@ -116,8 +137,15 @@ def encode_feedback(seq: int, echo_seq: int, echo_t_us: int, torque, damping: fl
     return encode_frame(TYPE_FEEDBACK, FEEDBACK.pack(seq % U32, echo_seq, echo_t_us, *torque, damping, slew, flags))
 
 
+def encode_imu(index: int, t_us: int, gyro, accel, read_us: int = 0, busy_us: int = 0) -> bytes:
+    '''Build an IMU frame from gyro in rad/s and accel in g, as the glove sends it.'''
+    g = [int(np.clip(round(v / GYRO_RAD_S_PER_LSB), -32768, 32767)) for v in gyro]
+    a = [int(np.clip(round(v / ACCEL_G_PER_LSB), -32768, 32767)) for v in accel]
+    return encode_frame(TYPE_IMU, IMU.pack(index, t_us % U32, *g, *a, read_us, busy_us))
+
+
 def decode(ftype: int, payload: bytes):
-    '''Turn a frame payload into a GloveState or Feedback; None for unknown types or wrong sizes.'''
+    '''Turn a frame payload into a GloveState, Feedback or ImuSample; None for unknown types or wrong sizes.'''
     if ftype == TYPE_STATE and len(payload) == STATE.size:
         v = STATE.unpack(payload)
         if v[0] != PROTOCOL_VERSION:
@@ -126,6 +154,10 @@ def decode(ftype: int, payload: bytes):
     if ftype == TYPE_FEEDBACK and len(payload) == FEEDBACK.size:
         v = FEEDBACK.unpack(payload)
         return Feedback(v[0], v[1], v[2], np.array(v[3:6]), v[6], v[7], v[8])
+    if ftype == TYPE_IMU and len(payload) == IMU.size:
+        v = IMU.unpack(payload)
+        return ImuSample(v[0], v[1], np.array(v[2:5]) * GYRO_RAD_S_PER_LSB, np.array(v[5:8]) * ACCEL_G_PER_LSB, v[8],
+                         v[9])
     return None
 
 
