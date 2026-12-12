@@ -46,3 +46,5 @@ logs/
 .env
 secrets.h
 rendering/Windows/
+
+results/
